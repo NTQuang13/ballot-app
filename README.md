@@ -1,0 +1,119 @@
+# The Ballot
+
+Ứng dụng bỏ phiếu giữa hai lựa chọn, có trang kết quả cập nhật qua Socket.IO.
+Đây là **app repo**: source, Dockerfile và test. Kustomize, ArgoCD,
+Gateway API, HPA và monitoring được quản lý trong config repo riêng.
+
+![Luồng xử lý phiếu bầu](architecture.excalidraw.png)
+
+| Thành phần        | Vai trò                                                                              |
+| ----------------- | ------------------------------------------------------------------------------------ |
+| [vote](vote/)     | Flask/Gunicorn nhận phiếu và đưa vào Redis Stream.                                   |
+| Redis 7.4         | Hàng đợi bền vững với AOF; consumer group theo dõi phiếu chưa được xác nhận.         |
+| [worker](worker/) | .NET 10 ghi phiếu vào PostgreSQL rồi ACK; thu hồi phiếu pending của replica đã chết. |
+| PostgreSQL 15     | Lưu một phiếu cho mỗi cookie người bỏ phiếu.                                         |
+| [result](result/) | Node.js 24 đọc DB và gửi tổng phiếu qua Socket.IO.                                   |
+
+Cả ba app dùng port **8080**, chạy bằng user thường, ghi log ra stdout/stderr,
+có `/healthz` và `/readyz`, hỗ trợ dừng bằng SIGTERM.
+Không triển khai custom metrics, cert-manager/HTTPS hay Argo Rollouts.
+
+## Chạy local
+
+Yêu cầu Docker Engine và Docker Compose v2 có hỗ trợ `up --wait`.
+Script kiểm thử cần Bash và curl trên host.
+Từ thư mục `ballot-app` trong workspace này, hoặc thư mục gốc app repo sau khi tách:
+
+```bash
+cp .env.example .env
+# Sửa POSTGRES_PASSWORD trong .env; không commit file này.
+docker compose up --build -d --wait
+```
+
+- Trang bỏ phiếu: http://localhost:8080
+- Trang kết quả: http://localhost:8081
+- Đổi nhãn bằng `OPTION_A` và `OPTION_B` trong `.env`, sau đó chạy lại `docker compose up -d`.
+- Tạo 3.000 phiếu mẫu: `docker compose --profile seed run --rm seed`.
+- Dừng: `docker compose down`. Volume PostgreSQL và Redis được giữ lại.
+
+Ứng dụng tự retry dependency; không dựa vào thứ tự khởi động của Compose.
+Cookie xác định người bỏ phiếu, không phải cơ chế xác thực: cùng cookie đổi lựa chọn
+sẽ cập nhật một bản ghi; trình duyệt/cookie mới được tính là người mới.
+
+Nếu đang dùng volume PostgreSQL cũ, đặt `POSTGRES_USER`, `POSTGRES_DB` và
+`POSTGRES_PASSWORD` đúng với tài khoản đã khởi tạo. Đổi `.env` không đổi mật khẩu
+trong volume hiện có. Worker bổ sung hai cột phiên bản vào bảng `votes` hiện hữu,
+không xóa dữ liệu.
+
+Phiên bản cũ dùng Redis List, phiên bản này dùng Redis Stream. Khi nâng cấp instance
+đang chạy: dừng nhận phiếu bằng `docker compose stop vote`, để worker cũ xử lý hết
+queue (`docker compose exec redis redis-cli LLEN votes` trả về 0), rồi dừng worker/result
+trước khi build và khởi động bản mới. Không chạy producer cũ và mới cùng queue.
+Không dùng `down -v` với dữ liệu cần giữ.
+
+## Cấu hình runtime cho Kubernetes
+
+| Biến                                   | Dịch vụ        | Mặc định / yêu cầu                                                |
+| -------------------------------------- | -------------- | ----------------------------------------------------------------- |
+| `OPTION_A`, `OPTION_B`                 | vote, result   | Male, Female; đặt cùng giá trị qua ConfigMap                      |
+| `PORT`                                 | vote, result   | 8080                                                              |
+| `WEB_CONCURRENCY`                      | vote           | 2 Gunicorn worker                                                 |
+| `COOKIE_SECURE`                        | vote           | false; bật khi môi trường cung cấp HTTPS                          |
+| `REDIS_HOST`, `REDIS_PORT`, `REDIS_DB` | vote, worker   | redis, 6379, 0                                                    |
+| `REDIS_USER`, `REDIS_PASSWORD`         | vote, worker   | Không xác thực mặc định; password lấy từ Secret nếu bật Redis ACL |
+| `VOTE_STREAM`                          | vote, worker   | votes; phải khớp giữa hai dịch vụ                                 |
+| `PGHOST`, `PGPORT`                     | result, worker | Worker yêu cầu host; port 5432. Đặt rõ cả hai trong ConfigMap     |
+| `PGDATABASE`, `PGUSER`, `PGPASSWORD`   | result, worker | Đặt rõ; password lấy từ Secret; worker yêu cầu đủ ba biến         |
+| `CLAIM_IDLE_MS`                        | worker         | 60000; thời gian trước khi thu hồi phiếu pending                  |
+| `ASPNETCORE_HTTP_PORTS`                | worker         | 8080 trong image                                                  |
+
+Code không chứa mật khẩu DB. Compose đọc mật khẩu local từ `.env`.
+Trên Kubernetes, tạo Secret qua quy trình của môi trường; không commit giá trị thật.
+Redis chưa bật TLS/ACL trong cấu hình local; nếu bật ACL ở cluster, cấu hình cùng
+tài khoản cho Redis và hai app.
+
+| Endpoint                 | Ý nghĩa                                                     |
+| ------------------------ | ----------------------------------------------------------- |
+| `GET /healthz`           | Tiến trình còn hoạt động; không phụ thuộc Redis/DB          |
+| `GET /readyz` của vote   | Redis truy cập được                                         |
+| `GET /readyz` của worker | Redis/DB hoạt động và vòng xử lý thành công gần đây         |
+| `GET /readyz` của result | Bảng votes truy cập được và vòng đọc kết quả đang hoạt động |
+
+Dùng HTTP probe trên port 8080; startup/liveness gọi `/healthz`, readiness gọi `/readyz`.
+Có thể bắt đầu với periodSeconds 5, timeoutSeconds 5 và startup failureThreshold 30.
+Đặt `terminationGracePeriodSeconds: 30`. HPA cần resource requests và Metrics Server;
+hai phần này nằm ở config repo/cluster.
+
+Result dùng WebSocket-only nên không yêu cầu sticky session khi tăng replica.
+Gateway phải chuyển tiếp WebSocket cho `/socket.io/`; ưu tiên hai hostname riêng cho
+vote và result, route mỗi hostname từ `/`. App chưa hỗ trợ đặt sau path prefix.
+
+## Độ bền và xử lý lại phiếu
+
+Producer XADD phiếu vào stream. Worker dùng consumer group `vote-workers`,
+ghi DB bằng upsert rồi mới ACK và xóa entry đã xử lý. Worker chết trước ACK
+thì replica khác thu hồi entry sau `CLAIM_IDLE_MS`; ACK thất bại thì có thể xử lý lại.
+Stream ID được lưu cùng phiếu để lần xử lý lại cũ không ghi đè lựa chọn mới hơn,
+kể cả khi nhiều replica xử lý đồng thời.
+
+Bảo đảm này là **at-least-once** khi Redis/DB còn dữ liệu bền vững.
+Compose bật Redis AOF `appendfsync always` và volume cho cả Redis/DB.
+Trên Kubernetes cần PVC và cấu hình lưu trữ tương ứng. Mất volume Redis vẫn có thể
+mất phiếu chưa ghi DB; volume không thay thế backup.
+Stream là queue, không phải lịch sử audit; entry đã ACK được xóa.
+
+## Kiểm thử
+
+```bash
+bash scripts/test.sh
+```
+
+Script chạy trong Compose project riêng và **chỉ xóa volume test do nó tạo**.
+Port test mặc định 18080/18081; có thể đổi bằng `VOTE_PORT`/`RESULT_PORT`.
+Không cần cài Python, Node hay .NET trên host cho các bài test app.
+
+Bộ test gồm validation và cookie của vote, health/readiness, Socket.IO,
+luồng HTTP → Redis → worker → PostgreSQL → kết quả, cùng cookie đổi lựa chọn,
+thu hồi phiếu của worker chết, thứ tự phiếu khi replay, DB ngừng hoạt động,
+worker restart và Redis/PostgreSQL restart.
+Mỗi lần chạy tạo dữ liệu test riêng; không chạy integration test vào DB production.

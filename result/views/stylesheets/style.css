@@ -1,0 +1,230 @@
+:root {
+  color-scheme: light;
+  --paper: #f7f5f0;
+  --ink: #20201e;
+  --muted: #605c55;
+  --line: #ddd9d0;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --blue: #344fce;
+  --coral: #eb7868;
+  font-family: system-ui, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+.wrap {
+  width: min(100% - 3rem, 65rem);
+  margin-inline: auto;
+}
+
+.site-header {
+  border-bottom: 1px solid var(--line);
+}
+
+.brand {
+  display: flex;
+  min-height: 4rem;
+  align-items: center;
+  gap: .65rem;
+  font-size: .93rem;
+  font-weight: 750;
+  letter-spacing: -.02em;
+}
+
+.brand-mark {
+  display: grid;
+  width: 1.75rem;
+  height: 1.75rem;
+  place-items: center;
+  border-radius: .42rem;
+  background: var(--ink);
+  color: white;
+  font-size: 1rem;
+}
+
+main {
+  padding-bottom: 2rem;
+}
+
+.intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  margin: clamp(2.75rem, 7vw, 5rem) 0 clamp(1.6rem, 4vw, 2.5rem);
+}
+
+h1 {
+  margin: 0;
+  font: 400 clamp(3.15rem, 8vw, 7.2rem)/.98 var(--serif);
+  letter-spacing: -.07em;
+}
+
+.connection {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  margin: 0;
+  padding: .45rem .75rem;
+  border: 1px solid var(--line);
+  border-radius: 2rem;
+  color: var(--muted);
+  font-size: .8rem;
+  font-weight: 650;
+}
+
+.connection::before {
+  width: .48rem;
+  height: .48rem;
+  border-radius: 50%;
+  background: #8a7755;
+  content: "";
+}
+
+.connection[data-state="live"] {
+  border-color: #ccdfd2;
+  background: #edf5ee;
+  color: #285e43;
+}
+
+.connection[data-state="live"]::before {
+  background: #32835b;
+}
+
+.scoreboard {
+  padding: clamp(1rem, 4vw, 2.75rem);
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  background: #fffdf8;
+}
+
+.scoreboard-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .5rem 1rem;
+  margin-bottom: 1.4rem;
+}
+
+h2, h3, p {
+  margin: 0;
+}
+
+h2 {
+  font: 400 clamp(1.7rem, 4vw, 2.75rem)/1.05 var(--serif);
+  letter-spacing: -.045em;
+  overflow-wrap: anywhere;
+}
+
+#result {
+  color: var(--muted);
+  font-size: .9rem;
+  font-weight: 650;
+}
+
+.vote-share {
+  height: clamp(.65rem, 2vw, .95rem);
+  overflow: hidden;
+  border-radius: 2rem;
+  background: var(--line);
+}
+
+.vote-share::before {
+  display: block;
+  width: var(--a-share, 0%);
+  height: 100%;
+  background: var(--blue);
+  content: "";
+  transition: width .3s ease;
+}
+
+.vote-share[data-has-votes="true"] {
+  background: var(--coral);
+}
+
+.scores {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .85rem;
+  margin-top: 1.4rem;
+}
+
+.score {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(.55rem, 1.5vw, 1rem);
+  padding: clamp(.65rem, 1.8vw, 1.15rem);
+  border-radius: .85rem;
+  background: var(--soft);
+}
+
+.score--a {
+  --tone: #283faa;
+  --soft: #edf0ff;
+}
+
+.score--b {
+  --tone: #852f23;
+  --soft: #fcece7;
+}
+
+.score-art {
+  display: grid;
+  width: clamp(2.65rem, 6vw, 4.45rem);
+  aspect-ratio: 1;
+  overflow: hidden;
+  place-items: center;
+  border-radius: .55rem;
+  background: var(--tone);
+  color: white;
+  font: 400 clamp(1.5rem, 3vw, 2.25rem)/1 system-ui, sans-serif;
+}
+
+.score h3 {
+  font-size: clamp(.93rem, 2vw, 1.23rem);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.score p {
+  margin-top: .3rem;
+  color: var(--muted);
+  font-size: .83rem;
+  overflow-wrap: anywhere;
+}
+
+.percent {
+  color: var(--tone);
+  font: 400 clamp(1.6rem, 4vw, 3.4rem)/1 var(--serif);
+  letter-spacing: -.06em;
+  white-space: nowrap;
+}
+
+@media (max-width: 42rem) {
+  .scores {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 35rem) {
+  .wrap {
+    width: calc(100% - 2rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vote-share::before {
+    transition: none;
+  }
+}

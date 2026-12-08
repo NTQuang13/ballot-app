@@ -1,0 +1,240 @@
+:root {
+  color-scheme: light;
+  --paper: #f7f5f0;
+  --ink: #20201e;
+  --muted: #605c55;
+  --line: #ddd9d0;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  font-family: system-ui, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+.wrap {
+  width: min(100% - 3rem, 65rem);
+  margin-inline: auto;
+}
+
+.site-header {
+  border-bottom: 1px solid var(--line);
+}
+
+.brand {
+  display: flex;
+  min-height: clamp(2.75rem, 8svh, 4rem);
+  align-items: center;
+  gap: .65rem;
+  font-size: .93rem;
+  font-weight: 750;
+  letter-spacing: -.02em;
+}
+
+.brand-mark {
+  display: grid;
+  width: 1.75rem;
+  height: 1.75rem;
+  place-items: center;
+  border-radius: .42rem;
+  background: var(--ink);
+  color: white;
+  font-size: 1rem;
+}
+
+.intro {
+  margin: clamp(1rem, 6svh, 5rem) 0 clamp(.75rem, 3.5svh, 2.5rem);
+}
+
+h1 {
+  margin: 0;
+  font: 400 clamp(2rem, min(8.5vw, 14svh), 7.2rem)/.98 var(--serif);
+  letter-spacing: -.07em;
+  overflow-wrap: anywhere;
+}
+
+h1 span {
+  color: #776e62;
+  font-style: italic;
+  font-size: .74em;
+}
+
+.intro p {
+  margin: clamp(.45rem, 1.7svh, 1.1rem) 0 0;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.choice {
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  color: var(--ink);
+  background: #fffdf8;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: box-shadow .2s ease, transform .2s ease;
+}
+
+.choice--a {
+  --tone: #283faa;
+  --soft: #e9edff;
+  --art: #2d4cbe;
+}
+
+.choice--b {
+  --tone: #852f23;
+  --soft: #fce9e2;
+  --art: #b94e43;
+}
+
+.choice:focus-visible {
+  outline: 3px solid var(--tone);
+  outline-offset: 4px;
+}
+
+.choice:disabled {
+  outline: 2px solid var(--tone);
+  outline-offset: -2px;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .choice:not(:disabled):hover {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 24px #2b241a1c;
+  }
+}
+
+.choice-art {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  height: clamp(4rem, min(29vw, 37svh), 21rem);
+  place-items: center;
+  overflow: hidden;
+  background: radial-gradient(circle at center, #ffffff2b, transparent 65%), var(--art);
+  color: white;
+}
+
+.choice-symbol {
+  font: 400 clamp(2rem, min(14vw, 18svh), 9rem)/1 system-ui, sans-serif;
+}
+
+.choice-body {
+  display: flex;
+  min-height: clamp(3.25rem, 10svh, 5.3rem);
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: clamp(.5rem, 1.6svh, .85rem) clamp(.9rem, 2.5vw, 1.6rem);
+}
+
+.choice-name {
+  font: 400 clamp(2rem, 4vw, 3rem)/1 var(--serif);
+  letter-spacing: -.06em;
+  overflow-wrap: anywhere;
+}
+
+.choice-action {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: .5rem;
+  padding: .55rem .8rem;
+  border-radius: 2rem;
+  background: var(--soft);
+  color: var(--tone);
+  font-size: .85rem;
+  font-weight: 700;
+}
+
+.confirmation {
+  display: flex;
+  gap: .5rem;
+  margin: clamp(.45rem, 1.7svh, 1rem) 0 0;
+  color: #285e43;
+  font-size: .92rem;
+  font-weight: 650;
+}
+
+.site-footer {
+  margin-block: clamp(.65rem, 3svh, 2rem) clamp(.45rem, 2svh, 1.5rem);
+  padding-top: clamp(.45rem, 1.5svh, 1rem);
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: .77rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 35rem) {
+  .wrap {
+    width: calc(100% - 2rem);
+  }
+
+  .choices {
+    gap: .65rem;
+  }
+
+  .choice {
+    border-radius: .9rem;
+  }
+
+  .choice-art {
+    height: clamp(4rem, min(44vw, 27svh), 16rem);
+  }
+
+  .choice-body {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: .4rem;
+    padding: .6rem;
+  }
+
+  .choice-name {
+    font-size: clamp(1.45rem, 5vw, 2rem);
+  }
+
+  .choice-action {
+    padding: .35rem .6rem;
+  }
+}
+
+@media (max-height: 27rem) {
+  .intro {
+    margin-block: .5rem;
+  }
+
+  h1 {
+    font-size: clamp(2rem, min(8.5vw, 11svh), 3rem);
+  }
+
+  .choice-art {
+    height: clamp(3rem, 20svh, 8rem);
+  }
+
+  .site-footer {
+    margin-block: .45rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .choice {
+    transition: none;
+  }
+}

@@ -1,0 +1,27 @@
+services:
+  vote-test:
+    build:
+      context: ./vote
+      target: test
+    profiles: ["test"]
+  result-test:
+    build:
+      context: ./result
+      target: test
+    profiles: ["test"]
+  integration-test:
+    build: ./tests
+    profiles: ["test"]
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: ${POSTGRES_DB:-postgres}
+      PGUSER: ${POSTGRES_USER:-postgres}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    depends_on:
+      vote:
+        condition: service_healthy
+      result:
+        condition: service_healthy
+      worker:
+        condition: service_healthy

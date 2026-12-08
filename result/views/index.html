@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f7f5f0">
+    <title>Live results | The Ballot</title>
+    <link rel="stylesheet" href="stylesheets/style.css">
+    <script src="/socket.io/socket.io.js" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="wrap brand">
+        <span class="brand-mark" aria-hidden="true">✓</span>
+        <span>The Ballot</span>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <div class="intro">
+        <h1>Live results</h1>
+        <p id="connection" class="connection" role="status">Connecting…</p>
+      </div>
+
+      <section class="scoreboard" aria-label="Vote breakdown">
+        <div class="scoreboard-head">
+          <h2 id="matchup">Male vs. Female</h2>
+          <p id="result" role="status">Waiting for results</p>
+        </div>
+
+        <div id="vote-share" class="vote-share" aria-hidden="true"></div>
+
+        <div class="scores">
+          <div class="score score--a">
+            <div id="a-symbol" class="score-art" aria-hidden="true">♂</div>
+            <div>
+              <h3 id="a-label">Male</h3>
+              <p id="a-count">— votes</p>
+            </div>
+            <strong id="a-percent" class="percent">—</strong>
+          </div>
+          <div class="score score--b">
+            <div id="b-symbol" class="score-art" aria-hidden="true">♀</div>
+            <div>
+              <h3 id="b-label">Female</h3>
+              <p id="b-count">— votes</p>
+            </div>
+            <strong id="b-percent" class="percent">—</strong>
+          </div>
+        </div>
+      </section>
+
+      <noscript><p>Enable JavaScript to receive live vote totals.</p></noscript>
+    </main>
+  </body>
+</html>

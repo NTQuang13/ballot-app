@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f7f5f0">
+    <title>{{ option_a }} vs. {{ option_b }} | The Ballot</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='stylesheets/style.css') }}">
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="wrap brand">
+        <span class="brand-mark" aria-hidden="true">✓</span>
+        <span>The Ballot</span>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <div class="intro">
+        <h1>{{ option_a }} <span>vs.</span> {{ option_b }}</h1>
+        <p>Pick a side to cast your vote. You can change it anytime.</p>
+      </div>
+
+      <form id="choice" class="choices" method="post" action="{{ url_for('hello') }}" aria-label="Cast your vote">
+        {% for key, label, default, symbol in [('a', option_a, 'Male', '♂'), ('b', option_b, 'Female', '♀')] %}
+        <button id="{{ key }}" class="choice choice--{{ key }}" type="submit" name="vote" value="{{ key }}"{% if vote == key %} disabled{% endif %}>
+          <span class="choice-art" aria-hidden="true">
+            <span class="choice-symbol">{{ symbol if label == default else key | upper }}</span>
+          </span>
+          <span class="choice-body">
+            <span class="choice-name">{{ label }}</span>
+            <span class="choice-action">
+              {% if vote == key %}Voted <span aria-hidden="true">✓</span>{% else %}Vote <span aria-hidden="true">↗</span>{% endif %}
+            </span>
+          </span>
+        </button>
+        {% endfor %}
+      </form>
+
+      {% if vote in ('a', 'b') %}
+      <p class="confirmation" role="status"><span aria-hidden="true">✓</span> Vote submitted for {{ option_a if vote == 'a' else option_b }}.</p>
+      {% endif %}
+    </main>
+
+    <footer class="wrap site-footer">Served by <code>{{ hostname }}</code></footer>
+  </body>
+</html>
