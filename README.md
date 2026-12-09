@@ -153,8 +153,22 @@ nếu `main` đã có commit mới.
 
 GitHub runner `ubuntu-24.04` cung cấp Docker/Compose, GitHub CLI và Kustomize.
 Cache Buildx tách theo service. CI chỉ render manifest, không kết nối cluster
-và không cần kubeconfig hoặc mật khẩu DB thật. Khi chuyển sang ECR, thay bước
-đăng nhập bằng AWS OIDC/ECR và đổi `IMAGE_PREFIX`; luồng GitOps giữ nguyên.
+và không cần kubeconfig hoặc mật khẩu DB thật.
+
+### AWS ECR qua OIDC
+
+Workflow vẫn mặc định GHCR/kind. Để deploy AWS, đặt repository Variables:
+`REGISTRY_PROVIDER=ecr`, `AWS_REGION=ap-southeast-2`, `ECR_REGISTRY` bằng output
+Terraform và `AWS_ROLE_ARN` bằng output `github_actions_role_arn`.
+Job publish dùng OIDC (`id-token: write`) và ECR login, không dùng AWS access key.
+IAM role chỉ được push ba repository và chỉ cho app/main assume role.
+
+Khi chọn ECR, CI cập nhật `overlays/aws/dev/kustomization.yaml` trong config repo;
+kind `overlays/dev` và cả hai staging không đổi. Giữ `CONFIG_REPO_TOKEN` như trên.
+Bỏ `REGISTRY_PROVIDER` hoặc đặt `ghcr` để quay lại pipeline local.
+Xem mục **13. AWS: Terraform, EKS và ECR** trong
+[README config repo](https://github.com/NTQuang13/ballot-config#13-aws-terraform-eks-và-ecr)
+để dựng hạ tầng, bootstrap image và cấu hình GitHub Variables trước lần chạy ECR đầu.
 
 Tham khảo: [GHCR](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry),
 [chạy lại workflow và job](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs).

@@ -15,7 +15,10 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  IMAGE_PREFIX: ghcr.io/ntquang13
+  REGISTRY_PROVIDER: ${{ vars.REGISTRY_PROVIDER || 'ghcr' }}
+  IMAGE_PREFIX: ${{ vars.REGISTRY_PROVIDER == 'ecr' && vars.ECR_REGISTRY || 'ghcr.io/ntquang13' }}
+  AWS_REGION: ${{ vars.AWS_REGION || 'ap-southeast-2' }}
+  CONFIG_OVERLAY: ${{ vars.REGISTRY_PROVIDER == 'ecr' && 'overlays/aws/dev' || 'overlays/dev' }}
 
 jobs:
   test:
@@ -51,6 +54,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
 
     strategy:
       fail-fast: false
@@ -66,7 +70,35 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
+      - name: Validate registry settings
+        env:
+          ECR_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+          ECR_REGISTRY: ${{ vars.ECR_REGISTRY }}
+        run: |
+          set -euo pipefail
+          case "$REGISTRY_PROVIDER" in
+            ghcr) ;;
+            ecr)
+              test -n "$ECR_ROLE_ARN"
+              test -n "$ECR_REGISTRY"
+              ;;
+            *) echo "REGISTRY_PROVIDER must be ghcr or ecr"; exit 1 ;;
+          esac
+
+      - name: Configure AWS through GitHub OIDC
+        if: env.REGISTRY_PROVIDER == 'ecr'
+        uses: aws-actions/configure-aws-credentials@v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: ballot-ci-${{ github.run_id }}
+
+      - name: Login to ECR
+        if: env.REGISTRY_PROVIDER == 'ecr'
+        uses: aws-actions/amazon-ecr-login@v2
+
       - name: Login to GHCR
+        if: env.REGISTRY_PROVIDER == 'ghcr'
         uses: docker/login-action@v4
         with:
           registry: ghcr.io
@@ -105,7 +137,7 @@ jobs:
           path: config
 
       - name: Update dev images and push config
-        working-directory: config/overlays/dev
+        working-directory: config/${{ env.CONFIG_OVERLAY }}
         env:
           GH_TOKEN: ${{ github.token }}
           APP_REPO: ${{ github.repository }}
@@ -136,6 +168,6 @@ jobs:
           git config user.email \
             "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git commit -m "chore(dev): update ballot images to $IMAGE_TAG"
+          git commit -m "chore(dev): update ballot images to $IMAGE_TAG ($REGISTRY_PROVIDER)"
           git pull --rebase origin main
           git push origin HEAD:main
