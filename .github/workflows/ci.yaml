@@ -16,12 +16,13 @@ concurrency:
 
 env:
   IMAGE_PREFIX: ghcr.io/ntquang13
-  IMAGE_TAG: sha-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
 
 jobs:
   test:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    outputs:
+      image_tag: ${{ steps.image.outputs.tag }}
 
     steps:
       - name: Checkout app
@@ -32,11 +33,20 @@ jobs:
       - name: Run unit and integration tests
         run: bash scripts/test.sh
 
+      # Reused outputs keep the same tag when only failed jobs are re-run.
+      - name: Define image tag
+        id: image
+        run: |
+          printf 'tag=sha-%s-%s-%s\n' \
+            "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+
   publish:
     needs: test
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      IMAGE_TAG: ${{ needs.test.outputs.image_tag }}
 
     permissions:
       contents: read
@@ -78,9 +88,11 @@ jobs:
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
 
   update-config:
-    needs: publish
+    needs: [test, publish]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    env:
+      IMAGE_TAG: ${{ needs.test.outputs.image_tag }}
 
     steps:
       - name: Checkout config repo
@@ -88,6 +100,7 @@ jobs:
         with:
           repository: NTQuang13/ballot-config
           ref: main
+          fetch-depth: 0
           token: ${{ secrets.CONFIG_REPO_TOKEN }}
           path: config
 

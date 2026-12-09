@@ -1,7 +1,7 @@
 # The Ballot
 
 Ứng dụng bỏ phiếu giữa hai lựa chọn, có trang kết quả cập nhật qua Socket.IO.
-Đây là **app repo**: source, Dockerfile và test. Kustomize, ArgoCD,
+Đây là **app repo**: source, Dockerfile, test và GitHub Actions CI. Kustomize, ArgoCD,
 Gateway API, HPA và monitoring được quản lý trong config repo riêng.
 
 ![Luồng xử lý phiếu bầu](architecture.excalidraw.png)
@@ -117,3 +117,44 @@ luồng HTTP → Redis → worker → PostgreSQL → kết quả, cùng cookie �
 thu hồi phiếu của worker chết, thứ tự phiếu khi replay, DB ngừng hoạt động,
 worker restart và Redis/PostgreSQL restart.
 Mỗi lần chạy tạo dữ liệu test riêng; không chạy integration test vào DB production.
+
+## CI và cập nhật GitOps
+
+Workflow [`.github/workflows/ci.yaml`](.github/workflows/ci.yaml) chạy bộ test
+Compose khi mở/cập nhật pull request vào `main` và khi push lên `main`.
+Push lên `main` hoặc chạy thủ công trên `main` sẽ tiếp tục build/push ba image
+`vote`, `worker`, `result` lên GHCR, rồi cập nhật `overlays/dev/kustomization.yaml`
+trong [ballot-config](https://github.com/NTQuang13/ballot-config).
+Argo CD theo dõi config repo và triển khai lên kind. Staging được promote riêng
+bằng cách chọn image đã kiểm tra ở dev; workflow không cập nhật staging.
+
+Thiết lập trước khi chạy:
+
+- Tạo fine-grained PAT chỉ chọn repo `ballot-config`, quyền **Contents: Read and write**,
+  lưu trong **ballot-app → Settings → Secrets and variables → Actions** với tên
+  `CONFIG_REPO_TOKEN`. Không đưa token vào source hoặc manifest.
+- Push GHCR dùng `GITHUB_TOKEN` tự cấp với quyền `packages: write` của job publish.
+  Sau lần publish đầu, chuyển ba package `ballot-vote`, `ballot-worker`,
+  `ballot-result` thành **Public** nếu muốn kind pull không cần credentials.
+  Package mới mặc định private, nên lần đồng bộ đầu có thể tạm `ImagePullBackOff`
+  cho tới khi đổi visibility. Nếu giữ private, phải cấu hình `imagePullSecrets`
+  trong từng namespace và tham chiếu từ Pod.
+- Config repo phải cho phép token push vào `main`. Nếu branch rule yêu cầu PR,
+  cần đổi bước cập nhật config thành tạo PR.
+- Cluster cần truy cập được `ghcr.io`; namespace, Secret DB và Argo CD chuẩn bị
+  theo README của config repo. Build hiện dùng `linux/amd64` cho kind trên máy x86_64.
+
+Tag có dạng `sha-<commit-sha>-<run-id>-<attempt-tạo-tag>`, được tạo sau khi test
+thành công và truyền bằng job output cho cả publish lẫn update-config.
+**Re-run failed jobs** giữ output của job test đã thành công, vì vậy các image
+vẫn dùng cùng tag. **Re-run all jobs** tạo tag mới. Cả ba job publish phải thành
+công trước khi cập nhật dev; chạy lại workflow của commit cũ sẽ bỏ qua cập nhật
+nếu `main` đã có commit mới.
+
+GitHub runner `ubuntu-24.04` cung cấp Docker/Compose, GitHub CLI và Kustomize.
+Cache Buildx tách theo service. CI chỉ render manifest, không kết nối cluster
+và không cần kubeconfig hoặc mật khẩu DB thật. Khi chuyển sang ECR, thay bước
+đăng nhập bằng AWS OIDC/ECR và đổi `IMAGE_PREFIX`; luồng GitOps giữ nguyên.
+
+Tham khảo: [GHCR](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry),
+[chạy lại workflow và job](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs).
