@@ -109,6 +109,7 @@ bash scripts/test.sh
 ```
 
 Script chạy trong Compose project riêng và **chỉ xóa volume test do nó tạo**.
+Script bỏ qua `.env` local, dùng cấu hình test riêng qua biến môi trường.
 Port test mặc định 18080/18081; có thể đổi bằng `VOTE_PORT`/`RESULT_PORT`.
 Không cần cài Python, Node hay .NET trên host cho các bài test app.
 

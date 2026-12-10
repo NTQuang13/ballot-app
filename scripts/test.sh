@@ -8,7 +8,8 @@ export CLAIM_IDLE_MS=2000
 export VOTE_PORT="${VOTE_PORT:-18080}"
 export RESULT_PORT="${RESULT_PORT:-18081}"
 project="ballot-test-$$"
-compose=(docker compose -p "$project" -f docker-compose.yml -f compose.test.yml --profile test)
+# Test settings come from the exports above, never the developer's local .env.
+compose=(docker compose --env-file /dev/null -p "$project" -f docker-compose.yml -f compose.test.yml --profile test)
 cleanup() {
   status=$?
   if ((status != 0)); then "${compose[@]}" logs --no-color --tail=100 || true; fi
